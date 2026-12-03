@@ -14,7 +14,7 @@ Achtergrond:
 | Bestand | Doel |
 |---|---|
 | `gen_certs.sh` | Maakt `certs/ca.pem` (private root) + 16 testcertificaten. `FRESH_CA=1` voor een nieuwe CA. |
-| `serve.py` | HTTPS-server per cert op poort 8401–8416, overzicht op poort 8400 (http én https) |
+| `serve.py` | HTTPS-server per cert op poort 8401–8416, overzicht op https://localhost:8400/ (http wordt doorgestuurd) |
 | `precheck.swift` | Evalueert alle certs met Apple's SecTrust-API (CA als custom anchor), zonder import. |
 
 ## Stappen
@@ -32,7 +32,7 @@ Achtergrond:
    ```bash
    python3 serve.py
    ```
-4. Open http://localhost:8400/ (of https://localhost:8400/) in Safari en klik elke link aan. Noteer de melding
+4. Open https://localhost:8400/ in Safari en klik elke link aan. Noteer de melding
    (en via *Toon details → certificaat bekijken* de exacte reden).
 5. Opruimen na afloop:
    ```bash

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Start per testcertificaat een HTTPS-server op een eigen poort (8401, 8402, ...)
-en een overzichtspagina op poort 8400, bereikbaar via zowel http:// als https://
-(Safari zet http://localhost soms automatisch om naar https).
+en een overzichtspagina op https://localhost:8400/. Alle links zijn https;
+een gewoon http-verzoek op poort 8400 wordt doorgestuurd naar https.
 
 Gebruik: python3 serve.py
 """
@@ -26,7 +26,7 @@ def handler_for(label):
                 f"<!doctype html><meta charset=utf-8><title>{label}</title>"
                 f"<body style='font:20px system-ui;padding:2em'>"
                 f"<h1>&#x2705; Verbinding OK</h1><p>Certificaat: <b>{label}</b></p>"
-                f"<p><a href='http://localhost:{INDEX_PORT}/'>terug naar overzicht</a></p>"
+                f"<p><a href='https://localhost:{INDEX_PORT}/'>terug naar overzicht</a></p>"
             ).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -42,6 +42,12 @@ def handler_for(label):
 
 class Index(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        if not isinstance(self.connection, ssl.SSLSocket):
+            self.send_response(301)
+            self.send_header("Location", f"https://localhost:{INDEX_PORT}{self.path}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         rows = "".join(
             f"<tr><td>{n}</td><td><a href='https://localhost:{p}/'>https://localhost:{p}/</a></td>"
             f"<td><a href='https://127.0.0.1:{p}/'>via IP</a></td></tr>"
@@ -94,7 +100,7 @@ class DualServer(http.server.ThreadingHTTPServer):
         super().finish_request(request, client_address)
 
 
-print(f"\nOverzicht: http://localhost:{INDEX_PORT}/ of https://localhost:{INDEX_PORT}/   (Ctrl+C om te stoppen)")
+print(f"\nOverzicht: https://localhost:{INDEX_PORT}/   (Ctrl+C om te stoppen)")
 try:
     DualServer(("127.0.0.1", INDEX_PORT), Index).serve_forever()
 except KeyboardInterrupt:
