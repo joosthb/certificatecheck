@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Start per testcertificaat een HTTPS-server op een eigen poort (8401, 8402, ...)
-en een HTTP-overzichtspagina op http://localhost:8400/.
+en een overzichtspagina op poort 8400, bereikbaar via zowel http:// als https://
+(Safari zet http://localhost soms automatisch om naar https).
 
 Gebruik: python3 serve.py
 """
 import http.server
 import pathlib
+import socket
 import ssl
 import threading
 
@@ -72,8 +74,28 @@ for name, port in ports.items():
     run(srv)
     print(f"{name:24s} https://localhost:{port}/")
 
-print(f"\nOverzicht: http://localhost:{INDEX_PORT}/   (Ctrl+C om te stoppen)")
+
+class DualServer(http.server.ThreadingHTTPServer):
+    """Accepteert op dezelfde poort zowel HTTP als HTTPS: een TLS-verbinding
+    begint met byte 0x16 (handshake), dan wordt de socket in TLS gewikkeld."""
+
+    index_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    index_ctx.set_ciphers("DEFAULT:@SECLEVEL=0")  # zelfde als de testservers (oude clients)
+    index_ctx.load_cert_chain(BASE / "01_d397.chain.pem", BASE / "01_d397.key")
+
+    def finish_request(self, request, client_address):
+        try:
+            first = request.recv(1, socket.MSG_PEEK)
+            if first == b"\x16":
+                request = self.index_ctx.wrap_socket(request, server_side=True)
+        except (OSError, ssl.SSLError) as e:
+            print(f"[overzicht] TLS-fout: {e}")
+            return
+        super().finish_request(request, client_address)
+
+
+print(f"\nOverzicht: http://localhost:{INDEX_PORT}/ of https://localhost:{INDEX_PORT}/   (Ctrl+C om te stoppen)")
 try:
-    http.server.ThreadingHTTPServer(("127.0.0.1", INDEX_PORT), Index).serve_forever()
+    DualServer(("127.0.0.1", INDEX_PORT), Index).serve_forever()
 except KeyboardInterrupt:
     pass
